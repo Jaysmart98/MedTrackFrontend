@@ -1,5 +1,4 @@
-
-import React, { useState, useEffect} from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Pill, 
   Calendar, 
@@ -27,33 +26,26 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-
+import axios from 'axios';
 import { toast } from 'react-toastify';
-const Dashboard = () => {
 
-const navigate = useNavigate();
+const Dashboard = () => {
+  const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState('overview');
   const [isLoading, setIsLoading] = useState(true);
   const [isActionLoading, setIsActionLoading] = useState(false);
-  const [showModal, setShowModal] = useState({ type: null, data: null }); // {type: 'editMed' | 'addMed' | 'editAppt' | 'addAppt', data: any}
-  
-  useEffect(() => {
-        const token = localStorage.getItem("auth_token");
-        
-        if (!token) {
-            toast.error("Please login to access the dashboard");
-            navigate("/signin");
-        }
-    }, [navigate]);
+  const [showModal, setShowModal] = useState({ type: null, data: null });
+  const [timeGreeting, setTimeGreeting] = useState('Hello');
+
 
   const [userData, setUserData] = useState({ 
-    firstName: 'Joshua', 
-    lastName: 'Ogunbunmi',
-    username: 'Smart_health',
-    email: 'engineerogunbunmi@gmail.com',
-    profilePic: null,
-    memberSince: '2026'
+    firstName: '', 
+    lastName: '',
+    username: '',
+    email: '',
+    profilePic: '',
+    memberSince: ''
   });
   
   const [healthTip, setHealthTip] = useState({ text: 'Stay hydrated for better focus.', source: 'HealthAI' });
@@ -70,12 +62,56 @@ const navigate = useNavigate();
     { id: 2, doctor: 'Dr. James Lee', specialty: 'General Practitioner', date: '2026-12-28', time: '09:00', location: 'City Clinic' },
   ]);
 
-  // --- API SIMULATIONS ---
+  // UX Feature: System-Time Dependent Greeting Formula
+  const updateGreetingTime = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) setTimeGreeting('Good Morning');
+    else if (hour < 17) setTimeGreeting('Good Afternoon');
+    else setTimeGreeting('Good Evening');
+  };
 
+  // API Call: Fetch Authentic Profile Details from Database
+  const fetchUserProfile = async () => {
+    const token = localStorage.getItem("auth_token");
+    if (!token) return;
+
+    const baseUrl = import.meta.env.VITE_API_BASE_URL;
+    try {
+      const res = await axios.get(`${baseUrl}/profile`, {
+        headers: { Authorization: `Bearer ${token}` },
+        withCredentials: true
+      });
+      if (res.data?.user) {
+        setUserData(res.data.user);
+      }
+    } catch (err) {
+      console.error("Failed to sync authentic profile credentials:", err);
+      // Fallback is gracefully preserved in fallback states if route is unmounted
+    }
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem("auth_token");
+    if (!token) {
+      toast.error("Please login to access the dashboard");
+      navigate("/signin");
+      return;
+    }
+
+    const initApp = async () => {
+      setIsLoading(true);
+      updateGreetingTime();
+      await fetchUserProfile();
+      await fetchHealthTip();
+      setIsLoading(false);
+    };
+    initApp();
+  }, [navigate]);
+
+  // API SIMULATIONS
   const fetchHealthTip = async () => {
     setIsTipLoading(true);
     try {
-      // Simulating external health API call
       const response = await new Promise((resolve) => {
         setTimeout(() => {
           const tips = [
@@ -96,27 +132,18 @@ const navigate = useNavigate();
     }
   };
 
-  useEffect(() => {
-    const initApp = async () => {
-      setIsLoading(true);
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      await fetchHealthTip();
-      setIsLoading(false);
-    };
-    initApp();
-  }, []);
-
-  // --- ACTIONS ---
-
+  // ACTIONS
   const handleDeleteMed = (id) => {
     if(window.confirm("Delete this medication record?")) {
         setMeds(meds.filter(m => m.id !== id));
+        toast.info("Medication record removed");
     }
   };
 
   const handleDeleteAppt = (id) => {
     if(window.confirm("Cancel this appointment?")) {
         setAppointments(appointments.filter(a => a.id !== id));
+        toast.info("Appointment cancelled");
     }
   };
 
@@ -135,8 +162,10 @@ const navigate = useNavigate();
 
     if (showModal.type === 'editMed') {
         setMeds(meds.map(m => m.id === data.id ? data : m));
+        toast.success("Medication modified cleanly");
     } else {
         setMeds([...meds, data]);
+        toast.success("New medication scheduled successfully");
     }
     setShowModal({ type: null, data: null });
   };
@@ -155,8 +184,10 @@ const navigate = useNavigate();
 
     if (showModal.type === 'editAppt') {
         setAppointments(appointments.map(a => a.id === data.id ? data : a));
+        toast.success("Appointment parameters adjusted");
     } else {
         setAppointments([...appointments, data]);
+        toast.success("Medical visit queued");
     }
     setShowModal({ type: null, data: null });
   };
@@ -165,6 +196,7 @@ const navigate = useNavigate();
     setMeds(prev => prev.map(m => {
       if (m.id === id) {
         const newStatus = m.status === 'Taken' ? 'Pending' : 'Taken';
+        toast.success(`Medication marked as ${newStatus}`);
         return { ...m, status: newStatus };
       }
       return m;
@@ -184,34 +216,43 @@ const navigate = useNavigate();
             email: formData.get('email')
         });
         setIsActionLoading(false);
+        toast.success("Account profile metrics optimized");
         setActiveTab('overview');
     }, 1000);
   };
 
+  // UX Feature: Local File Target Object Parsing (Profile Image Preview)
+  const handleAvatarChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setUserData(prev => ({ ...prev, profilePic: reader.result }));
+        toast.success("Avatar container preview refreshed");
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   const handleLogout = () => {
-    // Remove the token
     localStorage.removeItem("auth_token");
-    
-    // Notify the user
     toast.info("Logged out successfully");
-    
-    // Redirect to Sign In
     navigate("/signin");
-};
+  };
 
-  // --- UI COMPONENTS ---
-
+  // UI VIEWS
   const OverviewView = () => (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Header Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-linear-to-br from-indigo-500 to-indigo-700 p-6 rounded-4xl text-white shadow-xl shadow-indigo-200">
+        <div className="bg-gradient-to-br from-indigo-500 to-indigo-700 p-6 rounded-4xl text-white shadow-xl shadow-indigo-200">
             <div className="flex justify-between items-start mb-4">
                 <div className="p-2 bg-white/20 rounded-xl backdrop-blur-md"><Activity size={20} /></div>
                 <span className="text-[10px] font-bold bg-white/20 px-2 py-1 rounded-full">DAILY GOAL</span>
             </div>
-            <div className="text-4xl font-black mb-1">{Math.round((meds.filter(m => m.status === 'Taken').length / meds.length) * 100)}%</div>
+            <div className="text-4xl font-black mb-1">
+              {meds.length > 0 ? Math.round((meds.filter(m => m.status === 'Taken').length / meds.length) * 100) : 0}%
+            </div>
             <p className="text-indigo-100 text-sm font-medium">Medication adherence</p>
         </div>
 
@@ -220,8 +261,10 @@ const navigate = useNavigate();
                 <div className="p-2 bg-purple-50 text-purple-600 rounded-xl"><CalendarDays size={20} /></div>
                 <span className="text-[10px] font-bold text-slate-400">UPCOMING</span>
             </div>
-            <div className="text-2xl font-black text-slate-800 mb-1">{appointments[0]?.doctor.split(' ').pop() || 'None'}</div>
-            <p className="text-slate-500 text-sm font-medium">Next appointment in 3 days</p>
+            <div className="text-2xl font-black text-slate-800 mb-1">{appointments[0]?.doctor.split(' ').pop() || 'None Scheduled'}</div>
+            <p className="text-slate-500 text-sm font-medium">
+              {appointments.length > 0 ? `Next consultation: ${appointments[0].date}` : 'Clear Schedule'}
+            </p>
         </div>
 
         <div className="bg-white p-6 rounded-4xl border border-slate-100 shadow-sm flex flex-col justify-between overflow-hidden relative">
@@ -274,7 +317,7 @@ const navigate = useNavigate();
             <div className="bg-indigo-900 rounded-4xl p-6 text-white relative overflow-hidden h-full flex flex-col shadow-xl">
                 <div className="absolute -right-10 -top-10 w-40 h-40 bg-white/10 rounded-full blur-3xl"></div>
                 <h3 className="text-xl font-bold mb-2">Weekly Summary</h3>
-                <p className="text-indigo-200 text-xs mb-6">You've hit 92% of your goals this week. Excellent consistency!</p>
+                <p className="text-indigo-200 text-xs mb-6">Excellent consistency tracking metrics on your profile dashboard.</p>
                 <div className="mt-auto flex items-center justify-between bg-white/10 p-4 rounded-2xl backdrop-blur-md">
                     <div>
                         <p className="text-[10px] font-bold text-indigo-300 uppercase">Active Prescriptions</p>
@@ -357,7 +400,7 @@ const navigate = useNavigate();
         <div className="divide-y divide-slate-50">
             {appointments.map(appt => (
                 <div key={appt.id} className="p-8 flex flex-col md:flex-row md:items-center gap-8 group hover:bg-slate-50/50 transition-colors">
-                    <div className="bg-purple-50 text-purple-600 p-6 rounded-3xl flex flex-col items-center justify-center min-w-25 shadow-sm">
+                    <div className="bg-purple-50 text-purple-600 p-6 rounded-3xl flex flex-col items-center justify-center min-w-[100px] shadow-sm">
                         <span className="text-xs font-black uppercase tracking-widest">{new Date(appt.date).toLocaleString('default', { month: 'short' })}</span>
                         <span className="text-3xl font-black">{appt.date.split('-')[2]}</span>
                     </div>
@@ -399,12 +442,13 @@ const navigate = useNavigate();
                     <div className="relative group">
                         <div className="w-24 h-24 rounded-xl bg-white p-1 shadow-xl">
                             <div className="w-full h-full rounded-[1.8rem] bg-slate-100 flex items-center justify-center text-slate-400 overflow-hidden">
-                                {userData.profilePic ? <img src={userData.profilePic} className="w-full h-full object-cover" /> : <User size={40} />}
+                                {userData.profilePic ? <img src={userData.profilePic} className="w-full h-full object-cover" alt="Profile" /> : <User size={40} />}
                             </div>
                         </div>
-                        <button className="absolute bottom-0 right-0 p-2 bg-indigo-600 text-white rounded-xl shadow-lg border-2 border-white hover:bg-indigo-700 transition-colors">
+                        <label className="absolute bottom-0 right-0 p-2 bg-indigo-600 text-white rounded-xl shadow-lg border-2 border-white hover:bg-indigo-700 transition-colors cursor-pointer">
                             <Camera size={14} />
-                        </button>
+                            <input type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
+                        </label>
                     </div>
                 </div>
             </div>
@@ -442,14 +486,14 @@ const navigate = useNavigate();
     </div>
   );
 
-  // --- MODAL RENDERER ---
+  // MODAL RENDERER
   const renderModal = () => {
     if (!showModal.type) return null;
     const isEdit = showModal.type.startsWith('edit');
     const isMed = showModal.type.includes('Med');
     
     return (
-        <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md animate-in fade-in duration-200">
             <div className="bg-white rounded-[2.5rem] w-full max-w-lg shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300">
                 <div className="p-8 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
                     <div>
@@ -528,8 +572,6 @@ const navigate = useNavigate();
     );
   };
 
-  // --- MAIN APP RENDER ---
-
   if (isLoading) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-white gap-6">
@@ -569,92 +611,51 @@ const navigate = useNavigate();
               className={`w-full flex items-center space-x-4 px-5 py-4 rounded-2xl transition-all duration-300 relative group ${
                 activeTab === item.id 
                 ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-100 font-black' 
-                : 'text-slate-400 hover:bg-slate-50 hover:text-indigo-600 font-bold'
+                : 'text-slate-400 hover:bg-slate-50 hover:text-slate-700 font-bold'
               }`}
             >
-              <item.icon size={22} strokeWidth={activeTab === item.id ? 2.5 : 2} />
+              <item.icon size={20} />
               <span>{item.label}</span>
-              {activeTab === item.id && <div className="absolute right-4 w-1.5 h-1.5 rounded-full bg-white shadow-sm"></div>}
             </button>
           ))}
         </nav>
 
-        <button 
-  onClick={handleLogout}
-  className="w-full flex items-center space-x-4 px-5 py-4 rounded-2xl text-red-500 font-bold hover:bg-red-50 transition-all mt-auto"
->
-  <LogOut size={20} />
-  <span>Logout</span>
-</button>
-
-        <div className="mt-auto space-y-6">
-            <button 
-                onClick={() => setActiveTab('profile')}
-                className={`w-full p-4 rounded-4xl border transition-all flex items-center gap-4 text-left group ${activeTab === 'profile' ? 'bg-indigo-50 border-indigo-100 ring-2 ring-indigo-500/10' : 'bg-white border-slate-100 hover:border-indigo-200 shadow-sm'}`}
-            >
-                <div className="w-12 h-12 rounded-2xl bg-indigo-100 flex items-center justify-center text-indigo-600 shrink-0 shadow-sm overflow-hidden">
-                    {userData.profilePic ? <img src={userData.profilePic} /> : <User size={24}/>}
-                </div>
-                <div className="overflow-hidden">
-                    <p className="text-xs font-black text-slate-800 truncate">{userData.firstName} {userData.lastName}</p>
-                    <p className="text-[10px] text-slate-400 font-bold tracking-tight">VIEW PROFILE</p>
-                </div>
-                <Settings size={14} className="ml-auto text-slate-300 group-hover:rotate-90 transition-transform" />
-            </button>
-            <button onClick={handleLogout} className="flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-red-500 px-4 transition-colors">
-                <LogOut size={14}/> Sign Out
-            </button>
-        </div>
+        <button onClick={handleLogout} className="w-full flex items-center space-x-4 px-5 py-4 rounded-2xl text-red-500 hover:bg-red-50 font-bold transition-all mt-auto">
+          <LogOut size={20} />
+          <span>Sign Out</span>
+        </button>
       </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 flex flex-col min-w-0">
-        <header className="bg-white/70 backdrop-blur-xl border-b border-slate-100 sticky top-0 z-50 px-8 py-5 flex justify-between items-center">
-          <div className="flex items-center gap-4 xl:hidden">
-             <div className="p-1.5 bg-indigo-600 rounded-xl text-white"><HeartPulse size={20} /></div>
-             <h2 className="font-black text-slate-800">MedTrack</h2>
+      {/* Main Content Pane */}
+      <main className="flex-1 p-4 md:p-12 max-w-7xl mx-auto w-full">
+        {/* Top Header Bar */}
+        <header className="flex justify-between items-center mb-12">
+          <div>
+            {/* Dynamic system greeting using username state parameters */}
+            <h1 className="text-4xl font-black text-slate-800 tracking-tight">{timeGreeting}, {userData.username}</h1>
+            <p className="text-slate-400 font-bold text-xs uppercase tracking-widest mt-1">
+              {activeTab === 'overview' && "Overview Panel"}
+              {activeTab === 'meds' && "Pharmacy Inventory"}
+              {activeTab === 'appointments' && "Clinical Engagements"}
+              {activeTab === 'profile' && "Configuration Pipeline"}
+            </p>
           </div>
-          
-          <h2 className="hidden xl:block text-2xl font-black text-slate-800 tracking-tight">
-            {activeTab === 'overview' && `Hello, ${userData.firstName}`}
-            {activeTab === 'meds' && "My Cabinet"}
-            {activeTab === 'appointments' && "My Appointments"}
-            {activeTab === 'profile' && "Profile Settings"}
-          </h2>
 
-          <div className="flex items-center gap-6">
-             <div className="hidden sm:flex flex-col items-end">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Today</span>
-                <span className="text-xs font-bold text-slate-700">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</span>
-             </div>
-             <button 
-                onClick={() => setActiveTab('profile')}
-                className="h-11 w-11 bg-white rounded-2xl flex items-center justify-center text-indigo-600 border border-slate-100 shadow-sm hover:border-indigo-500 hover:scale-105 transition-all group"
-             >
-                <User size={22} className="group-hover:scale-110 transition-transform"/>
+          <div className="flex items-center gap-4">
+             <button onClick={() => setActiveTab('profile')} className="w-12 h-12 rounded-2xl bg-white border border-slate-100 p-0.5 shadow-sm overflow-hidden flex items-center justify-center hover:scale-105 transition-transform">
+                {userData.profilePic ? <img src={userData.profilePic} className="w-full h-full object-cover rounded-2xl" alt="Profile" /> : <User className="text-slate-400" size={20} />}
              </button>
           </div>
         </header>
 
-        <div className="p-6 md:p-10 max-w-7xl mx-auto w-full flex-1">
-          {activeTab === 'overview' && <OverviewView />}
-          {activeTab === 'meds' && <MedsView />}
-          {activeTab === 'appointments' && <AppointmentsView />}
-          {activeTab === 'profile' && <ProfileView />}
-        </div>
+        {/* Content Tab Routing Switch */}
+        {activeTab === 'overview' && <OverviewView />}
+        {activeTab === 'meds' && <MedsView />}
+        {activeTab === 'appointments' && <AppointmentsView />}
+        {activeTab === 'profile' && <ProfileView />}
       </main>
 
       {renderModal()}
-
-      <style>{`
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(12px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-in {
-            animation: fadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-      `}</style>
     </div>
   );
 };
