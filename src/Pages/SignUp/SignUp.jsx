@@ -24,12 +24,10 @@ const SignUp = () => {
   })
 
   const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    
-    setUserdetail((prev) => ({
-      ...prev,
-      [name]: value
-    }));
+    console.log(e.target.value, e.target.name);
+    const name = e.target.name;
+    const value = e.target.value
+    setUserdetail({...userdetail,[name]:value})
   };
 
   const Register = async () => {
@@ -89,15 +87,9 @@ const SignUp = () => {
 
   return (
     <div id="SignUpPage" className="min-h-screen w-screen flex flex-col lg:flex-row font-sans bg-[#f4f7f6]">
-      
-      {/* Left/Top Panel: Brand Showcase */}
       <div className="landing-page relative w-full lg:w-[45%] flex flex-col justify-between items-center text-white p-6 md:p-12 overflow-hidden lg:rounded-r-3xl shadow-2xl">
-        
-        {/* Modern Ambient Glowing Blobs */}
         <div className="absolute top-[-10%] left-[-10%] w-72 h-72 rounded-full bg-white/10 blur-2xl pointer-events-none"></div>
         <div className="absolute bottom-[-10%] right-[-10%] w-80 h-80 rounded-full bg-cyan-300/20 blur-3xl pointer-events-none"></div>
-        
-        {/* Middle Content Wrapper */}
         <div id="container" className="z-10 my-auto flex flex-col items-center max-w-md w-full">
           <img 
             id="loGo" 
@@ -111,7 +103,6 @@ const SignUp = () => {
             Manage medication schedules, track vital health metrics, and never miss a beat on your health journey.
           </p>
 
-          {/* Feature List */}
           <ul className="w-full flex flex-col gap-3 px-2">
             {coreFeatures.map((feature, index) => (
               <li key={index} className="list w-full flex items-center gap-4 bg-white/10 backdrop-blur-md border border-white/10 p-3 rounded-xl transition-all duration-300 hover:bg-white/15">
@@ -138,7 +129,7 @@ const SignUp = () => {
         </footer>
       </div>
 
-      {/* Right/Bottom Panel: Form Fields */}
+ 
       <div id="body" className="w-full lg:w-[55%] flex justify-center items-center p-4 md:p-12">
         <div className="body2 w-full max-w-lg bg-white p-6 md:p-10 rounded-2xl shadow-xl border border-gray-100">
           
@@ -149,7 +140,6 @@ const SignUp = () => {
             </p>
           </div>
 
-          {/* Registration Input Form */}
           <div className="space-y-4">
             <Input name={"username"} placeholder={"Enter Username"} type={"text"} style={"form-input-custom"} onChange={handleInputChange} label={"Username"}/>
             <Input name={"email"} placeholder={"Enter Email Address"} type={"email"} style={"form-input-custom"} onChange={handleInputChange} label={"Email"}/>
@@ -165,12 +155,10 @@ const SignUp = () => {
             By creating an account, you agree to our <a href="https://med-track-frontend.vercel.app/termsofservice" className="text-[#0d6efd] hover:underline">Terms of Service</a>
           </p>
 
-          {/* Divider line */}
           <div id="createText" className="my-6 text-center text-xs font-semibold text-gray-400 tracking-wider uppercase">
-            Or sign up using
+             Or sign up using 
           </div>
 
-          {/* Social Auth Option */}
           <div className="flex justify-center">
             <Button onSignInSuccess={handleCredentialResponse} src={"https://res.cloudinary.com/dc4fx7sbe/image/upload/v1760658494/google_dmivpl.png"} id="GoogleSignInButton" text={" Continue with Google"} style={"btn-google-custom"}/>
           </div>
